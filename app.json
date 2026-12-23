@@ -2,6 +2,7 @@
   "expo": {
     "name": "turbotask-mobile",
     "slug": "turbotask-mobile",
+    "scheme": "turbotask",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -18,8 +19,29 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "plugins": [
+      "expo-sqlite",
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir que o TurboTask altere sua foto de perfil."
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-router"
+    ]
   }
 }
