@@ -5,6 +5,31 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  CheckCircle2,
+  Code2,
+  FileText,
+  GripVertical,
+  Heading1,
+  ImagePlus,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Paperclip,
+  Pencil,
+  Plus,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Trash2,
+  Underline,
+  Undo2,
+} from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 
@@ -176,44 +201,42 @@ export default function TasksScreen() {
   const taskToolbar = (taskId?: string) => (
     <View style={styles.toolbar}>
       {[
-        ['↶', 'Desfazer'],
-        ['↷', 'Refazer'],
-        ['B', 'Negrito'],
-        ['I', 'Italico'],
-        ['U', 'Sublinhado'],
-        ['S', 'Tachado'],
-        ['<>', 'Codigo'],
-        ['H1', 'Titulo'],
-        ['“', 'Citacao'],
-        ['•', 'Lista'],
-        ['1.', 'Lista numerada'],
-        ['≡', 'Alinhar a esquerda'],
-        ['≣', 'Centralizar'],
-        ['≡', 'Alinhar a direita'],
-        ['↗', 'Inserir link'],
-      ].map(([label, title]) => (
+        { title: 'Desfazer', Icon: Undo2, prefix: '' },
+        { title: 'Refazer', Icon: Redo2, prefix: '' },
+        { title: 'Negrito', Icon: Bold, prefix: '**' },
+        { title: 'Italico', Icon: Italic, prefix: '_' },
+        { title: 'Sublinhado', Icon: Underline, prefix: '__' },
+        { title: 'Tachado', Icon: Strikethrough, prefix: '~~' },
+        { title: 'Codigo', Icon: Code2, prefix: '`' },
+        { title: 'Titulo', Icon: Heading1, prefix: '# ' },
+        { title: 'Citacao', Icon: Quote, prefix: '> ' },
+        { title: 'Lista', Icon: List, prefix: '- ' },
+        { title: 'Lista numerada', Icon: ListOrdered, prefix: '1. ' },
+        { title: 'Alinhar a esquerda', Icon: AlignLeft, prefix: '' },
+        { title: 'Centralizar', Icon: AlignCenter, prefix: '' },
+        { title: 'Alinhar a direita', Icon: AlignRight, prefix: '' },
+        { title: 'Inserir link', Icon: Link, prefix: '' },
+      ].map(({ title, Icon, prefix }) => (
         <Pressable
           key={title}
           accessibilityLabel={title}
           onPress={() => {
             if (!taskId) {
-              const prefix = label === 'B' ? '**' : label === 'I' ? '_' : label === 'U' ? '__' : label === 'S' ? '~~' : label === 'H1' ? '# ' : label === '“' ? '> ' : label === '•' ? '- ' : label === '1.' ? '1. ' : '';
               setText((current) => `${current}${prefix}`);
             } else {
-              const prefix = label === 'B' ? '**' : label === 'I' ? '_' : label === 'U' ? '__' : label === 'S' ? '~~' : label === 'H1' ? '# ' : label === '“' ? '> ' : label === '•' ? '- ' : label === '1.' ? '1. ' : '';
               setEditText((current) => `${current}${prefix}`);
             }
           }}
           style={styles.tool}
         >
-          <Text style={[styles.toolText, label === 'B' && styles.boldTool, label === 'I' && styles.italicTool]}>{label}</Text>
+          <Icon size={16} color="#dbeafe" />
         </Pressable>
       ))}
       <Pressable accessibilityLabel="Anexar imagem" onPress={() => void attachImage(taskId)} style={styles.tool}>
-        <Text style={styles.toolText}>⌕</Text>
+        <ImagePlus size={16} color="#dbeafe" />
       </Pressable>
       <Pressable accessibilityLabel="Anexar documento" onPress={() => void attachDocument(taskId)} style={styles.tool}>
-        <Text style={styles.toolText}>📎</Text>
+        <Paperclip size={16} color="#dbeafe" />
       </Pressable>
     </View>
   );
@@ -225,7 +248,7 @@ export default function TasksScreen() {
           <Text style={styles.editorLabel}>Digite o nome da sua tarefa:</Text>
           {taskToolbar()}
           <TextInput value={text} onChangeText={setText} placeholder="Ler, Estudar, Tomar remédios..." placeholderTextColor="#93c5fd" multiline style={styles.input} />
-          <Pressable onPress={add} style={styles.addButton}><Text style={styles.addText}>＋ Criar</Text></Pressable>
+          <Pressable onPress={add} style={styles.addButton}><Plus size={18} color="#172554" /><Text style={styles.addText}>Criar</Text></Pressable>
         </View>
 
         <View style={styles.taskSummary}>
@@ -257,7 +280,7 @@ export default function TasksScreen() {
               <ScaleDecorator>
                 <View style={[styles.task, isActive && styles.taskDragging]}>
                   <Pressable onLongPress={drag} onPressIn={drag} style={styles.dragColumn}>
-                    <Text style={styles.dragHandle}>⠿</Text>
+                    <GripVertical size={20} color="#ffffff70" />
                   </Pressable>
                   {editingId === item.id ? (
                     <View style={styles.editArea}>
@@ -276,7 +299,7 @@ export default function TasksScreen() {
                         </Pressable>
                       ) : (
                         <Pressable key={attachment.url} onPress={() => void Linking.openURL(attachment.url)} style={styles.documentAttachment}>
-                          <Text style={styles.documentIcon}>▧</Text>
+                          <FileText size={18} color="#bfdbfe" />
                           <Text numberOfLines={1} style={styles.documentName}>{attachment.name}</Text>
                           <Text style={styles.documentOpen}>Abrir</Text>
                         </Pressable>
@@ -285,10 +308,10 @@ export default function TasksScreen() {
                   )}
                   <View style={styles.taskActions}>
                     {editingId !== item.id && (
-                      <Pressable onPress={() => startEdit(item)} style={styles.actionButton}><Text style={styles.actionText}>✎</Text></Pressable>
+                      <Pressable onPress={() => startEdit(item)} style={styles.actionButton}><Pencil size={16} color="#fff" /></Pressable>
                     )}
-                    <Pressable onPress={() => void toggle(item)} style={styles.actionButton}><Text style={[styles.actionText, item.is_completed && { color: '#86efac' }]}>✓</Text></Pressable>
-                    <Pressable onPress={() => Alert.alert('Excluir tarefa?', 'Essa ação não pode ser desfeita.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => void remove(item) }])} style={styles.actionButton}><Text style={styles.deleteText}>🗑</Text></Pressable>
+                    <Pressable onPress={() => void toggle(item)} style={styles.actionButton}><CheckCircle2 size={18} color={item.is_completed ? '#86efac' : '#fff'} /></Pressable>
+                    <Pressable onPress={() => Alert.alert('Excluir tarefa?', 'Essa ação não pode ser desfeita.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => void remove(item) }])} style={styles.actionButton}><Trash2 size={17} color="#fca5a5" /></Pressable>
                   </View>
                 </View>
               </ScaleDecorator>
@@ -331,7 +354,7 @@ const styles = StyleSheet.create({
   boldTool: { fontWeight: '900' },
   italicTool: { fontStyle: 'italic' },
   input: { minHeight: 74, borderRadius: 10, borderWidth: 1, borderColor: '#2563eb', backgroundColor: '#172554', paddingHorizontal: 12, paddingTop: 10, color: '#fff', textAlignVertical: 'top' },
-  addButton: { height: 44, borderRadius: 9, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  addButton: { height: 44, borderRadius: 9, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   addText: { color: '#172554', fontSize: 14, fontWeight: '900' },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   task: { minHeight: 58, marginBottom: 8, borderRadius: 12, borderWidth: 1, borderColor: '#ffffff20', backgroundColor: '#172554aa', flexDirection: 'row', alignItems: 'flex-start', padding: 10 },

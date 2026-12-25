@@ -4,6 +4,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, Tex
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { useApp } from '../lib/app-context';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react-native';
 
 export default function AuthScreen() {
   const { session } = useApp();
@@ -37,7 +38,7 @@ export default function AuthScreen() {
     <LinearGradient colors={['#2563eb', '#7c3aed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.page}>
       <KeyboardAvoidingView style={styles.center} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.card}>
-          <Text style={styles.logo}>✅ TurboTask</Text>
+          <View style={styles.logoRow}><CheckCircle2 size={30} color="#fff" /><Text style={styles.logo}>TurboTask</Text></View>
           <Text style={styles.subtitle}>{isSignUp ? 'Crie sua conta' : 'Entre para acessar suas tarefas'}</Text>
           <TextInput
             value={email}
@@ -61,7 +62,9 @@ export default function AuthScreen() {
               style={[styles.input, styles.passwordInput]}
             />
             <Pressable style={styles.eye} onPress={() => setShowPassword((value) => !value)}>
-              <Text style={styles.eyeText}>{showPassword ? '◉' : '◎'}</Text>
+              {showPassword
+                ? <EyeOff size={18} color="#475569" />
+                : <Eye size={18} color="#475569" />}
             </Pressable>
           </View>
           <Pressable style={styles.primary} onPress={submit} disabled={submitting}>
@@ -80,6 +83,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#2563eb' },
   center: { flex: 1, justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 390, alignSelf: 'center', gap: 12, borderRadius: 20, borderWidth: 1, borderColor: '#ffffff1f', backgroundColor: '#172554cc', padding: 24 },
+  logoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   logo: { color: '#fff', fontSize: 30, fontWeight: '900', textAlign: 'center', fontStyle: 'italic' },
   subtitle: { color: '#ffffffb3', textAlign: 'center', marginBottom: 8 },
   input: { height: 48, borderRadius: 10, backgroundColor: '#fff', color: '#0f172a', paddingHorizontal: 14 },

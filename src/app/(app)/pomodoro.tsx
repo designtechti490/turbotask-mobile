@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import Svg, { Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
+import { Pause, Play, RotateCcw, Timer } from 'lucide-react-native';
 
 export default function PomodoroScreen() {
   const restorePomodoro = () => {
@@ -158,7 +159,8 @@ export default function PomodoroScreen() {
 
         <View style={styles.card}>
           <View style={styles.modeBadge}>
-            <Text style={styles.modeText}>◷ {mode === 'focus' ? 'Modo foco' : 'Modo pausa'}</Text>
+            <Timer size={14} color="#ffffffcc" />
+            <Text style={styles.modeText}>{mode === 'focus' ? 'Modo foco' : 'Modo pausa'}</Text>
           </View>
 
           <Svg width={210} height={210} viewBox="-95 -100 190 195">
@@ -252,9 +254,12 @@ export default function PomodoroScreen() {
               }}
               style={styles.primary}
             >
-              <Text style={styles.primaryText}>{running ? 'Ⅱ Pausar' : '▶ Iniciar'}</Text>
+              {running
+                ? <Pause size={18} color="#172554" />
+                : <Play size={18} color="#172554" />}
+              <Text style={styles.primaryText}>{running ? 'Pausar' : 'Iniciar'}</Text>
             </Pressable>
-            <Pressable onPress={reset} style={styles.reset}><Text style={styles.resetText}>↻</Text></Pressable>
+            <Pressable onPress={reset} style={styles.reset}><RotateCcw size={20} color="#fff" /></Pressable>
           </View>
         </View>
       </SafeAreaView>
@@ -270,7 +275,7 @@ const styles = StyleSheet.create({
   menuText: { color: '#fff', fontSize: 18 },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
   card: { flex: 1, maxHeight: 570, alignSelf: 'center', width: '100%', maxWidth: 420, marginTop: 8, borderRadius: 24, borderWidth: 1, borderColor: '#ffffff1f', backgroundColor: '#17255499', alignItems: 'center', padding: 18 },
-  modeBadge: { height: 28, borderRadius: 999, backgroundColor: '#ffffff18', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  modeBadge: { height: 28, borderRadius: 999, backgroundColor: '#ffffff18', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, flexDirection: 'row', gap: 6 },
   modeText: { color: '#ffffffcc', fontSize: 11, fontWeight: '900', textTransform: 'uppercase' },
   tomato: { width: 210, height: 210, borderRadius: 105, marginTop: 18, backgroundColor: '#991b1b', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#7f1d1d', overflow: 'hidden' },
   tomatoSlice: { position: 'absolute', width: 101, height: 101, borderWidth: 1, borderColor: '#7f1d1d' },
@@ -292,7 +297,7 @@ const styles = StyleSheet.create({
   cycle: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff30' },
   cycleDone: { backgroundColor: '#86efac' },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  primary: { height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  primary: { height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, flexDirection: 'row', gap: 8 },
   primaryText: { color: '#172554', fontWeight: '900' },
   reset: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: '#ffffff25', backgroundColor: '#ffffff12', alignItems: 'center', justifyContent: 'center' },
   resetText: { color: '#fff', fontSize: 22 },

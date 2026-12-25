@@ -3,6 +3,19 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  CirclePlus,
+  List,
+  Menu,
+  ShieldCheck,
+  Timer,
+  UserRound,
+} from 'lucide-react-native';
 import { useApp } from '../../lib/app-context';
 import { supabase } from '../../lib/supabase';
 
@@ -52,7 +65,7 @@ export default function AppLayout() {
     <LinearGradient colors={['#2563eb', '#7c3aed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
     {(current === 'tasks' || current === 'tickets' || current === 'pomodoro') && (
       <View style={drawerStyles.topHeader}>
-        <Pressable onPress={() => { setWorkspacePickerOpen(false); openSidebar(); }} style={drawerStyles.menuButton}><Text style={drawerStyles.menuText}>☰</Text></Pressable>
+        <Pressable onPress={() => { setWorkspacePickerOpen(false); openSidebar(); }} style={drawerStyles.menuButton}><Menu size={20} color="#fff" /></Pressable>
         <View style={drawerStyles.topTabs}>
         {([
           ['tasks', 'Tarefas'],
@@ -72,38 +85,43 @@ export default function AppLayout() {
         tabBarStyle: { display: 'none' },
       }}
     >
-      <Tabs.Screen name="tasks" options={{ title: 'Tarefas', tabBarIcon: () => <Text style={{ color: '#60a5fa' }}>✓</Text> }} />
-      <Tabs.Screen name="tickets" options={{ title: 'Chamados', tabBarIcon: () => <Text style={{ color: '#60a5fa' }}>≡</Text> }} />
-      <Tabs.Screen name="pomodoro" options={{ title: 'Pomodoro', tabBarIcon: () => <Text style={{ color: '#60a5fa' }}>◷</Text> }} />
-      <Tabs.Screen name="account" options={{ title: 'Conta', tabBarIcon: () => <Text style={{ color: '#60a5fa' }}>●</Text> }} />
+      <Tabs.Screen name="tasks" options={{ title: 'Tarefas', tabBarIcon: () => <CheckCircle2 size={20} color="#60a5fa" /> }} />
+      <Tabs.Screen name="tickets" options={{ title: 'Chamados', tabBarIcon: () => <List size={20} color="#60a5fa" /> }} />
+      <Tabs.Screen name="pomodoro" options={{ title: 'Pomodoro', tabBarIcon: () => <Timer size={20} color="#60a5fa" /> }} />
+      <Tabs.Screen name="account" options={{ title: 'Conta', tabBarIcon: () => <UserRound size={20} color="#60a5fa" /> }} />
       <Tabs.Screen name="admin" options={{ href: null }} />
     </Tabs>
     <Modal visible={sidebarOpen} transparent animationType="fade" onRequestClose={closeSidebar}>
       <Pressable style={drawerStyles.backdrop} onPress={closeSidebar}>
         <SafeAreaView style={drawerStyles.drawer} onStartShouldSetResponder={() => true}>
           <View style={drawerStyles.brandRow}>
-            <Pressable onPress={closeSidebar} style={drawerStyles.collapse}><Text style={drawerStyles.collapseText}>☰</Text></Pressable>
-            <Text style={drawerStyles.brand}>✅ TurboTask</Text>
+            <Pressable onPress={closeSidebar} style={drawerStyles.collapse}><Menu size={20} color="#fff" /></Pressable>
+            <View style={drawerStyles.brandRowLabel}>
+              <CheckCircle2 size={22} color="#fff" />
+              <Text style={drawerStyles.brand}>TurboTask</Text>
+            </View>
           </View>
 
           <ScrollView style={{ flex: 1 }}>
             <Pressable onPress={() => setWorkspacePickerOpen((open) => !open)} style={drawerStyles.currentWorkspace}>
-              <Text style={drawerStyles.workspaceIcon}>{activeWorkspace ? '▣' : '◉'}</Text>
+              <View style={drawerStyles.workspaceIconBox}>{activeWorkspace ? <Building2 size={18} color="#fff" /> : <Circle size={18} color="#fff" />}</View>
               <View style={{ flex: 1 }}>
                 <Text style={drawerStyles.workspaceName}>{activeWorkspace?.name ?? 'Pessoal'}</Text>
                 <Text style={drawerStyles.workspaceMeta}>{activeWorkspace ? 'Workspace da empresa' : 'Workspace pessoal'}</Text>
               </View>
-              <Text style={drawerStyles.workspaceChevron}>{workspacePickerOpen ? '⌃' : '⌄'}</Text>
+              {workspacePickerOpen
+                ? <ChevronUp size={16} color="#ffffff99" />
+                : <ChevronDown size={16} color="#ffffff99" />}
             </Pressable>
             {workspacePickerOpen && (
               <View style={drawerStyles.workspaceDropdown}>
                 <Pressable onPress={() => { setWorkspaceId(null); setWorkspacePickerOpen(false); closeSidebar(); router.replace('/(app)/tasks'); }} style={[drawerStyles.workspaceOption, !workspaceId && drawerStyles.workspaceOptionActive]}>
-                  <Text style={drawerStyles.workspaceOptionIcon}>◉</Text>
+                  <Circle size={15} color="#bfdbfe" />
                   <Text style={drawerStyles.workspaceOptionText}>Pessoal</Text>
                 </Pressable>
                 {workspaces.map((workspace) => (
                   <Pressable key={workspace.id} onPress={() => { setWorkspaceId(workspace.id); setWorkspacePickerOpen(false); closeSidebar(); router.replace('/(app)/tasks'); }} style={[drawerStyles.workspaceOption, workspaceId === workspace.id && drawerStyles.workspaceOptionActive]}>
-                    <Text style={drawerStyles.workspaceOptionIcon}>▣</Text>
+                    <Building2 size={15} color="#bfdbfe" />
                     <Text style={drawerStyles.workspaceOptionText}>{workspace.name}</Text>
                   </Pressable>
                 ))}
@@ -123,7 +141,7 @@ export default function AppLayout() {
                   </View>
                 ) : (
                   <Pressable onPress={() => setCreatingWorkspace(true)} style={drawerStyles.createWorkspaceButton}>
-                    <Text style={drawerStyles.createWorkspacePlus}>＋</Text>
+                    <CirclePlus size={18} color="#93c5fd" />
                     <Text style={drawerStyles.createWorkspaceText}>Criar workspace</Text>
                   </Pressable>
                 )}
@@ -134,7 +152,7 @@ export default function AppLayout() {
               <View style={drawerStyles.adminSection}>
                 <Text style={drawerStyles.sectionLabel}>ADMINISTRAÇÃO</Text>
                 <Pressable onPress={() => { closeSidebar(); router.push('/(app)/admin'); }} style={drawerStyles.adminButton}>
-                  <Text style={drawerStyles.adminIcon}>◆</Text>
+                  <ShieldCheck size={18} color="#fff" />
                   <Text style={drawerStyles.adminText}>Painel administrativo</Text>
                 </Pressable>
               </View>
@@ -168,6 +186,7 @@ const drawerStyles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#02061799', flexDirection: 'row' },
   drawer: { width: '82%', maxWidth: 300, height: '100%', backgroundColor: '#172554', paddingHorizontal: 12, paddingBottom: 10 },
   brandRow: { height: 70, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandRowLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   collapse: { width: 38, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   collapseText: { color: '#fff', fontSize: 19 },
   brand: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },
@@ -187,6 +206,7 @@ const drawerStyles = StyleSheet.create({
   createWorkspaceConfirmText: { color: '#172554', fontSize: 12, fontWeight: '900' },
   workspace: { minHeight: 58, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: '#ffffff12', backgroundColor: '#ffffff08' },
   workspaceActive: { backgroundColor: '#ffffff18' },
+  workspaceIconBox: { width: 36, height: 36, borderRadius: 9, backgroundColor: '#ffffff12', alignItems: 'center', justifyContent: 'center' },
   workspaceIcon: { width: 36, height: 36, borderRadius: 9, backgroundColor: '#ffffff12', color: '#fff', textAlign: 'center', textAlignVertical: 'center' },
   workspaceName: { color: '#fff', fontSize: 14, fontWeight: '800' },
   workspaceMeta: { color: '#ffffff70', fontSize: 11, marginTop: 2 },

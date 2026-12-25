@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
+import { Menu } from 'lucide-react-native';
 
 export default function AccountScreen() {
   const { session, signOut, openSidebar, avatarUrl } = useApp();
@@ -70,7 +71,7 @@ export default function AccountScreen() {
     <LinearGradient colors={['#2563eb', '#7c3aed']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.page}>
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Pressable onPress={openSidebar} style={styles.menuButton}><Text style={styles.menuText}>☰</Text></Pressable>
+          <Pressable onPress={openSidebar} style={styles.menuButton}><Menu size={20} color="#fff" /></Pressable>
           <Text style={styles.title}>Perfil e configurações</Text>
           <Text style={styles.subtitle}>Gerencie seus dados, acesso e preferências da conta.</Text>
 
