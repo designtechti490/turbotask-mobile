@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CheckCircle2, Hammer, Ticket as TicketIcon, Trash2 } from 'lucide-react-native';
+import { CheckCircle2, Hammer, Inbox, Ticket as TicketIcon, Trash2 } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 
@@ -208,7 +208,15 @@ export default function TicketsScreen() {
               )}
             </View>
           )}
-          ListEmptyComponent={<Text style={styles.empty}>Nenhum chamado encontrado.</Text>}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <Inbox size={32} color="#bfdbfe" />
+              </View>
+              <Text style={styles.emptyText}>Nenhum chamado aberto</Text>
+              <Text style={styles.emptyHint}>Crie o primeiro chamado usando o formulário acima.</Text>
+            </View>
+          }
         />
       </SafeAreaView>
     </LinearGradient>
@@ -270,5 +278,8 @@ const styles = StyleSheet.create({
   completeText: { color: '#86efac', fontSize: 11, fontWeight: '800' },
   deleteButton: { minHeight: 36, borderRadius: 8, borderWidth: 1, borderColor: '#f8717166', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   deleteText: { color: '#fca5a5', fontSize: 11, fontWeight: '800' },
-  empty: { color: '#ffffff99', textAlign: 'center', marginTop: 20 },
+  empty: { alignItems: 'center', marginTop: 20, paddingHorizontal: 24 },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#ffffff18', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  emptyText: { color: '#fff', fontSize: 17, fontWeight: '900', textAlign: 'center' },
+  emptyHint: { color: '#ffffff99', fontSize: 13, marginTop: 4, textAlign: 'center' },
 });

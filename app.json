@@ -8,7 +8,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.designtechti.dev.turbotask",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,31 +21,26 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.designtechti.dev.turbotask"
     },
     "plugins": [
       "expo-sqlite",
       "expo-router",
-      [
-        "expo-audio",
-        {
-          "enableBackgroundPlayback": true,
-          "enableBackgroundRecording": false
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Permitir que o TurboTask altere sua foto de perfil."
-        }
-      ]
+      ["expo-audio", { "enableBackgroundPlayback": true }]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      "expo-sqlite",
-      "expo-router"
-    ]
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5f22e7e7-4262-4f40-9000-9d36d2f920a5"
+      }
+    }
   }
 }

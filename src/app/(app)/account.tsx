@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 import { Menu } from 'lucide-react-native';
+import { blobToUint8Array, createAttachmentId, getImageMimeType } from '../../lib/attachment';
 
 export default function AccountScreen() {
   const { session, signOut, openSidebar, avatarUrl } = useApp();
@@ -49,12 +50,13 @@ export default function AccountScreen() {
     if (result.canceled) return;
     const asset = result.assets[0];
     const extension = asset.mimeType === 'image/png' ? 'png' : asset.mimeType === 'image/webp' ? 'webp' : 'jpg';
-    const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
+    const path = `${session.user.id}/${createAttachmentId()}.${extension}`;
     const response = await fetch(asset.uri);
-    const blob = await response.blob();
-    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, blob, {
+    const uploadBlob = await response.blob();
+    const bytes = await blobToUint8Array(uploadBlob);
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, bytes, {
       cacheControl: '3600',
-      contentType: asset.mimeType ?? 'image/jpeg',
+      contentType: getImageMimeType(asset.fileName ?? `avatar.${extension}`, asset.mimeType),
       upsert: false,
     });
     if (uploadError) return Alert.alert('Não foi possível enviar a foto', uploadError.message);
