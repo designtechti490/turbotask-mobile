@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "766490118268",
+    "project_id": "turbotask-edd1f",
+    "storage_bucket": "turbotask-edd1f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:766490118268:android:b3a4f966e80f020cc221f9",
+        "android_client_info": {
+          "package_name": "com.designtechti.dev.turbotask"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6h91zcwFQBiGXXDHqIRDGIg83JOWZGmA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

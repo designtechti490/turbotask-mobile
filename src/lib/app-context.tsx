@@ -1,6 +1,14 @@
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type PropsWithChildren,
+} from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "./supabase";
+import { removePushToken } from "./push";
 
 export type Workspace = { id: string; name: string; owner_id: string };
 
@@ -29,14 +37,14 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
-  const refreshWorkspaces = async () => {
+  const refreshWorkspaces = useCallback(async () => {
     if (!session) return;
     const { data } = await supabase
-      .from('workspaces')
-      .select('id,name,owner_id')
-      .order('created_at', { ascending: true });
+      .from("workspaces")
+      .select("id,name,owner_id")
+      .order("created_at", { ascending: true });
     setWorkspaces((data ?? []) as Workspace[]);
-  };
+  }, [session]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -55,22 +63,27 @@ export function AppProvider({ children }: PropsWithChildren) {
     queueMicrotask(() => {
       void refreshWorkspaces();
     });
-  }, [session?.user.id]);
+  }, [refreshWorkspaces, session?.user.id]);
 
   useEffect(() => {
-    const avatarPath = typeof session?.user.user_metadata.avatar_path === 'string'
-      ? session.user.user_metadata.avatar_path
-      : null;
+    const avatarPath =
+      typeof session?.user.user_metadata.avatar_path === "string"
+        ? session.user.user_metadata.avatar_path
+        : null;
     if (!session || !avatarPath) {
       queueMicrotask(() => setAvatarUrl(null));
       return;
     }
-    void supabase.storage.from('avatars').createSignedUrl(avatarPath, 60 * 60 * 24).then(({ data }) => {
-      setAvatarUrl(data?.signedUrl ?? null);
-    });
-  }, [session?.user.id, session?.user.user_metadata.avatar_path]);
+    void supabase.storage
+      .from("avatars")
+      .createSignedUrl(avatarPath, 60 * 60 * 24)
+      .then(({ data }) => {
+        setAvatarUrl(data?.signedUrl ?? null);
+      });
+  }, [session, session?.user.id, session?.user.user_metadata.avatar_path]);
 
   const signOut = async () => {
+    await removePushToken();
     await supabase.auth.signOut();
   };
 
@@ -81,7 +94,8 @@ export function AppProvider({ children }: PropsWithChildren) {
         loading,
         workspaces,
         workspaceId,
-        activeWorkspace: workspaces.find((item) => item.id === workspaceId) ?? null,
+        activeWorkspace:
+          workspaces.find((item) => item.id === workspaceId) ?? null,
         setWorkspaceId,
         refreshWorkspaces,
         signOut,
@@ -98,6 +112,6 @@ export function AppProvider({ children }: PropsWithChildren) {
 
 export function useApp() {
   const value = useContext(AppContext);
-  if (!value) throw new Error('useApp must be used inside AppProvider');
+  if (!value) throw new Error("useApp must be used inside AppProvider");
   return value;
 }

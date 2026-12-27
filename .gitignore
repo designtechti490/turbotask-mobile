@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# Firebase Admin credentials
+turbotask-edd1f-firebase-adminsdk-fbsvc-fb6ad2f3c1.json
+
 # generated native folders
 /ios
 /android

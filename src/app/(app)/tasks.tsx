@@ -54,7 +54,10 @@ import {
   parseStorageReference,
 } from "../../lib/attachment";
 
+import { DueInput, formatDue, parseDue } from "../../lib/due";
+
 type Task = {
+  due_at?: string | null;
   id: string;
   title: string;
   is_completed: boolean;
@@ -135,6 +138,8 @@ export default function TasksScreen() {
   );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const [due, setDue] = useState("");
+  const [editDue, setEditDue] = useState("");
   const [previewImage, setPreviewImage] = useState<{
     url: string;
     name: string;
@@ -234,11 +239,15 @@ export default function TasksScreen() {
 
   const add = async () => {
     if (!text.trim() || !session) return;
+    const due_at = parseDue(due);
+    if (due_at === undefined)
+      return Alert.alert("Data inválida", "Use DD/MM/AAAA HH:MM.");
     const { data, error } = await supabase
       .from("tasks")
       .insert({
         user_id: session.user.id,
         title: text.trim(),
+        due_at,
         is_completed: false,
         // menor que todas, para a tarefa nova ficar no topo
         sort_order: Math.min(0, ...tasks.map((task) => task.sort_order)) - 1,
@@ -250,6 +259,7 @@ export default function TasksScreen() {
     else {
       setTasks((current) => [data as Task, ...current]);
       setText("");
+      setDue("");
     }
   };
 
@@ -283,20 +293,26 @@ export default function TasksScreen() {
   const startEdit = (task: Task) => {
     setEditingId(task.id);
     setEditText(task.title);
+    setEditDue(formatDue(task.due_at));
   };
 
   const saveEdit = async (task: Task) => {
     if (!editText.trim()) return;
+    const due_at = parseDue(editDue);
+    if (due_at === undefined)
+      return Alert.alert("Data inválida", "Use DD/MM/AAAA HH:MM.");
     const { error } = await supabase
       .from("tasks")
-      .update({ title: editText.trim() })
+      .update({ title: editText.trim(), due_at })
       .eq("id", task.id)
       .eq("user_id", session?.user.id);
     if (error) Alert.alert("Erro ao atualizar tarefa", error.message);
     else {
       setTasks((current) =>
         current.map((item) =>
-          item.id === task.id ? { ...item, title: editText.trim() } : item,
+          item.id === task.id
+            ? { ...item, title: editText.trim(), due_at }
+            : item,
         ),
       );
       setEditingId(null);
@@ -603,6 +619,7 @@ export default function TasksScreen() {
             multiline
             style={styles.input}
           />
+          <DueInput value={due} onChange={setDue} />
           <Pressable onPress={add} style={styles.addButton}>
             <Plus size={18} color="#172554" />
             <Text style={styles.addText}>Criar</Text>
@@ -686,6 +703,7 @@ export default function TasksScreen() {
                         style={styles.editInput}
                       />
                       {taskToolbar(item.id)}
+                      <DueInput value={editDue} onChange={setEditDue} />
                       <View style={styles.editToolbar}>
                         <Pressable
                           onPress={() => void saveEdit(item)}
@@ -708,6 +726,17 @@ export default function TasksScreen() {
                           .replace(/(?<!\!)\[([^\]]*)\]\([^)]+\)/g, "")
                           .trim()}
                       </Text>
+                      {!!item.due_at && (
+                        <Text
+                          style={{
+                            color: "#bfdbfe",
+                            fontSize: 12,
+                            marginTop: 4,
+                          }}
+                        >
+                          {formatDue(item.due_at)}
+                        </Text>
+                      )}
                       {getAttachments(item.title).map((attachment) =>
                         attachment.type === "image" ? (
                           <Pressable
