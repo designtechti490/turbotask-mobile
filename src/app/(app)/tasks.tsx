@@ -132,7 +132,13 @@ async function inspectImage(url: string) {
 export default function TasksScreen() {
   const { session, workspaceId } = useApp();
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [text, setText] = useState("");
+  // O rascunho sobrevive se o Android encerrar o app.
+  const [text, setText] = useState(
+    () => localStorage.getItem("task-draft") ?? "",
+  );
+  useEffect(() => {
+    localStorage.setItem("task-draft", text);
+  }, [text]);
   const [filter, setFilter] = useState<"todas" | "pendentes" | "concluidas">(
     "todas",
   );
@@ -422,6 +428,7 @@ export default function TasksScreen() {
         "text/markdown",
         "text/x-markdown",
       ],
+      base64: true,
       copyToCacheDirectory: true,
       multiple: false,
     });
@@ -754,6 +761,7 @@ export default function TasksScreen() {
                                 uri: resolveAttachmentUrl(attachment.url),
                               }}
                               style={styles.attachmentImage}
+                              resizeMethod="resize"
                               resizeMode="contain"
                               onError={(event) => {
                                 console.warn(
