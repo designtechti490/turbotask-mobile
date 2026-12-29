@@ -1,5 +1,5 @@
 import { Redirect, Tabs, useRouter, useSegments } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Modal,
@@ -49,9 +49,57 @@ export default function AppLayout() {
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false);
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState("");
+  const [adminAccess, setAdminAccess] = useState<{
+    key: string;
+    allowed: boolean;
+  } | null>(null);
   const router = useRouter();
   const segments = useSegments();
   const current = segments.at(-1);
+  const adminAccessKey =
+    session && activeWorkspace
+      ? `${session.user.id}:${activeWorkspace.id}`
+      : "";
+  const canAccessAdmin =
+    !!session &&
+    !!activeWorkspace &&
+    (activeWorkspace.owner_id === session.user.id ||
+      (adminAccess?.key === adminAccessKey && adminAccess.allowed));
+
+  useEffect(() => {
+    if (
+      !session ||
+      !activeWorkspace ||
+      activeWorkspace.owner_id === session.user.id
+    )
+      return;
+
+    let active = true;
+    void (async () => {
+      const { data } = await supabase
+        .from("workspace_members")
+        .select("role,status,user_id,email")
+        .eq("workspace_id", activeWorkspace.id);
+
+      if (!active) return;
+      const email = session.user.email?.toLowerCase();
+      const member = (data ?? []).find(
+        (m) =>
+          m.status === "active" &&
+          (m.user_id === session.user.id ||
+            (email && m.email?.toLowerCase() === email)),
+      );
+      setAdminAccess({
+        key: `${session.user.id}:${activeWorkspace.id}`,
+        allowed: member?.role === "owner" || member?.role === "admin",
+      });
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [session, activeWorkspace]);
+
   if (loading) return null;
   if (!session) return <Redirect href="/auth" />;
 
@@ -308,7 +356,7 @@ export default function AppLayout() {
                 </View>
               )}
 
-              {activeWorkspace && (
+              {activeWorkspace && canAccessAdmin && (
                 <View style={drawerStyles.adminSection}>
                   <Text style={drawerStyles.sectionLabel}>ADMINISTRAÇÃO</Text>
                   <Pressable
