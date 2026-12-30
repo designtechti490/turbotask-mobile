@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app-context";
+import { PLAN_LIMITS } from "../../lib/plans";
 import { CreditCard, Menu } from "lucide-react-native";
 import {
   blobToUint8Array,
@@ -22,7 +23,14 @@ import {
 } from "../../lib/attachment";
 
 export default function AccountScreen() {
-  const { session, signOut, openSidebar, avatarUrl } = useApp();
+  const {
+    session,
+    signOut,
+    openSidebar,
+    avatarUrl,
+    activeWorkspace,
+    effectivePlan,
+  } = useApp();
   const [username, setUsername] = useState(
     typeof session?.user.user_metadata.username === "string"
       ? session.user.user_metadata.username
@@ -256,12 +264,16 @@ export default function AccountScreen() {
               <Text style={styles.cardTitle}>Informações de pagamento</Text>
             </View>
             <Text style={styles.cardDescription}>
-              Gerencie seu plano, método de pagamento e faturas da conta.
+              {activeWorkspace
+                ? `Gerencie o plano e a cobrança de ${activeWorkspace.name}.`
+                : "Gerencie seu plano, método de pagamento e faturas da conta."}
             </Text>
             <View style={styles.paymentRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>Plano atual</Text>
-                <Text style={styles.paymentValue}>Gratuito</Text>
+                <Text style={styles.paymentValue}>
+                  {PLAN_LIMITS[effectivePlan].label}
+                </Text>
               </View>
               <Text style={styles.badge}>Em breve</Text>
             </View>

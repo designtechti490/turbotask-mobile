@@ -9,6 +9,11 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { removePushToken } from "./push";
+import {
+  getEffectivePlan,
+  type PlanTier,
+  type WorkspaceSubscription,
+} from "./plans";
 
 export type Workspace = { id: string; name: string; owner_id: string };
 
@@ -18,6 +23,8 @@ type AppContextValue = {
   workspaces: Workspace[];
   workspaceId: string | null;
   activeWorkspace: Workspace | null;
+  subscription: WorkspaceSubscription | null;
+  effectivePlan: PlanTier;
   setWorkspaceId: (id: string | null) => void;
   refreshWorkspaces: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -34,6 +41,8 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [subscription, setSubscription] =
+    useState<WorkspaceSubscription | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -54,7 +63,10 @@ export function AppProvider({ children }: PropsWithChildren) {
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setLoading(false);
-      if (!nextSession) setWorkspaceId(null);
+      if (!nextSession) {
+        setWorkspaceId(null);
+        setSubscription(null);
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -64,6 +76,38 @@ export function AppProvider({ children }: PropsWithChildren) {
       void refreshWorkspaces();
     });
   }, [refreshWorkspaces, session?.user.id]);
+
+  useEffect(() => {
+    let active = true;
+    if (!session || !workspaceId) {
+      queueMicrotask(() => {
+        if (active) setSubscription(null);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    void supabase
+      .from("workspace_subscriptions")
+      .select(
+        "workspace_id,plan,status,member_limit,department_limit,storage_limit_mb,current_period_end",
+      )
+      .eq("workspace_id", workspaceId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setSubscription(null);
+          return;
+        }
+        setSubscription((data as WorkspaceSubscription | null) ?? null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session, workspaceId]);
 
   useEffect(() => {
     const avatarPath =
@@ -87,6 +131,10 @@ export function AppProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut();
   };
 
+  const effectivePlan: PlanTier = workspaceId
+    ? getEffectivePlan(subscription)
+    : "free";
+
   return (
     <AppContext.Provider
       value={{
@@ -96,6 +144,8 @@ export function AppProvider({ children }: PropsWithChildren) {
         workspaceId,
         activeWorkspace:
           workspaces.find((item) => item.id === workspaceId) ?? null,
+        subscription,
+        effectivePlan,
         setWorkspaceId,
         refreshWorkspaces,
         signOut,

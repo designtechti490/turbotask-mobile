@@ -29,6 +29,7 @@ import {
 } from "lucide-react-native";
 import { useApp } from "../../lib/app-context";
 import { supabase } from "../../lib/supabase";
+import { PLAN_LIMITS, canUseFeature } from "../../lib/plans";
 import { NotificationButton } from "../../components/notification-button";
 
 export default function AppLayout() {
@@ -38,6 +39,7 @@ export default function AppLayout() {
     workspaces,
     activeWorkspace,
     workspaceId,
+    effectivePlan,
     setWorkspaceId,
     refreshWorkspaces,
     sidebarOpen,
@@ -65,6 +67,8 @@ export default function AppLayout() {
     !!activeWorkspace &&
     (activeWorkspace.owner_id === session.user.id ||
       (adminAccess?.key === adminAccessKey && adminAccess.allowed));
+  const canUseTickets =
+    !!workspaceId && canUseFeature(effectivePlan, "tickets");
 
   useEffect(() => {
     if (
@@ -167,25 +171,41 @@ export default function AppLayout() {
                 ["tickets", "Chamados"],
                 ["pomodoro", "Pomodoro"],
               ] as const
-            ).map(([route, label]) => (
-              <Pressable
-                key={route}
-                onPress={() => router.replace(`/(app)/${route}`)}
-                style={[
-                  drawerStyles.topTab,
-                  current === route && drawerStyles.topTabActive,
-                ]}
-              >
-                <Text
+            ).map(([route, label]) => {
+              const locked = route === "tickets" && !canUseTickets;
+              return (
+                <Pressable
+                  key={route}
+                  onPress={() => {
+                    if (locked) {
+                      Alert.alert(
+                        "Chamados disponíveis a partir do plano Pro",
+                        workspaceId
+                          ? "Faça upgrade do workspace para abrir chamados."
+                          : "Selecione um workspace empresarial Pro ou Business.",
+                      );
+                      return;
+                    }
+                    router.replace(`/(app)/${route}`);
+                  }}
                   style={[
-                    drawerStyles.topTabText,
-                    current === route && drawerStyles.topTabTextActive,
+                    drawerStyles.topTab,
+                    current === route && drawerStyles.topTabActive,
+                    locked && drawerStyles.topTabLocked,
                   ]}
                 >
-                  {label}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      drawerStyles.topTabText,
+                      current === route && drawerStyles.topTabTextActive,
+                      locked && drawerStyles.topTabTextLocked,
+                    ]}
+                  >
+                    {locked ? `${label} (Pro)` : label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           <NotificationButton userId={session.user.id} />
           <Pressable
@@ -273,7 +293,7 @@ export default function AppLayout() {
                   </Text>
                   <Text style={drawerStyles.workspaceMeta}>
                     {activeWorkspace
-                      ? "Workspace da empresa"
+                      ? `Workspace da empresa · ${PLAN_LIMITS[effectivePlan].label}`
                       : "Workspace pessoal"}
                   </Text>
                 </View>
@@ -452,8 +472,10 @@ const drawerStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  topTabText: { color: "#ffffffb3", fontSize: 12, fontWeight: "900" },
+  topTabLocked: { opacity: 0.55 },
+  topTabText: { color: "#ffffffb3", fontSize: 11, fontWeight: "900" },
   topTabTextActive: { color: "#172554" },
+  topTabTextLocked: { color: "#ffffff99" },
   backdrop: { flex: 1, backgroundColor: "#02061799", flexDirection: "row" },
   drawer: {
     width: "82%",

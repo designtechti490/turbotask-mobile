@@ -19,6 +19,7 @@ import {
 } from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app-context";
+import { PLAN_LIMITS, canUseFeature } from "../../lib/plans";
 
 type Ticket = {
   id: string;
@@ -53,7 +54,7 @@ const statusLabel = (value: Ticket["status"]) =>
 const ticketCode = (id: string) => id.slice(0, 8).toUpperCase();
 
 export default function TicketsScreen() {
-  const { session, workspaceId, activeWorkspace } = useApp();
+  const { session, workspaceId, activeWorkspace, effectivePlan } = useApp();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [title, setTitle] = useState("");
@@ -62,8 +63,20 @@ export default function TicketsScreen() {
   const [priority, setPriority] = useState("baixa");
   const [canManage, setCanManage] = useState(false);
   const isIT = session?.user.app_metadata.role === "it";
+  const ticketsAllowed =
+    !!workspaceId && canUseFeature(effectivePlan, "tickets");
 
   useEffect(() => {
+    if (!ticketsAllowed) {
+      queueMicrotask(() => {
+        setTickets([]);
+        setDepartments([]);
+        setSector("");
+        setCanManage(false);
+      });
+      return;
+    }
+
     queueMicrotask(() => {
       void (async () => {
         if (!session) return;
@@ -124,10 +137,11 @@ export default function TicketsScreen() {
         else setTickets((data ?? []) as Ticket[]);
       })();
     });
-  }, [session, workspaceId, activeWorkspace?.owner_id, isIT]);
+  }, [session, workspaceId, activeWorkspace?.owner_id, isIT, ticketsAllowed]);
 
   const create = async () => {
-    if (!title.trim() || !description.trim() || !session) return;
+    if (!title.trim() || !description.trim() || !session || !ticketsAllowed)
+      return;
     if (workspaceId && !sector) {
       Alert.alert(
         "Setor obrigatório",
@@ -195,6 +209,32 @@ export default function TicketsScreen() {
       ],
     );
   };
+
+  if (!ticketsAllowed) {
+    return (
+      <LinearGradient
+        colors={["#2563eb", "#7c3aed"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.page}
+      >
+        <SafeAreaView style={styles.safe}>
+          <View style={styles.upgradeContainer}>
+            <View style={styles.upgradeCard}>
+              <Text style={styles.upgradeTitle}>
+                Chamados disponíveis nos planos Pro e Business
+              </Text>
+              <Text style={styles.upgradeText}>
+                {workspaceId
+                  ? `O workspace atual está no plano ${PLAN_LIMITS[effectivePlan].label}. Faça upgrade para abrir e gerenciar chamados por setor.`
+                  : "No workspace pessoal (Free) você tem tarefas ilimitadas e Pomodoro. Para chamados, selecione um workspace empresarial Pro ou Business."}
+              </Text>
+            </View>
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient
@@ -411,6 +451,32 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#2563eb" },
   safe: { flex: 1 },
   list: { padding: 16, paddingBottom: 30 },
+  upgradeContainer: {
+    flex: 1,
+    padding: 16,
+    justifyContent: "center",
+  },
+  upgradeCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#ffffff25",
+    backgroundColor: "#172554cc",
+    padding: 24,
+    alignItems: "center",
+    gap: 10,
+  },
+  upgradeTitle: {
+    color: "#fff",
+    fontSize: 19,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  upgradeText: {
+    color: "#dbeafe",
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: "center",
+  },
   form: {
     borderRadius: 16,
     borderWidth: 1,

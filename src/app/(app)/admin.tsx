@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Building2, Plus, Trash2, Users } from "lucide-react-native";
 import { supabase } from "../../lib/supabase";
 import { useApp } from "../../lib/app-context";
+import { PLAN_LIMITS, canAddDepartment } from "../../lib/plans";
 
 type Member = {
   workspace_id: string;
@@ -27,7 +28,8 @@ type Department = {
 };
 
 export default function AdminScreen() {
-  const { session, activeWorkspace, workspaceId } = useApp();
+  const { session, activeWorkspace, workspaceId, subscription, effectivePlan } =
+    useApp();
   const [members, setMembers] = useState<Member[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [email, setEmail] = useState("");
@@ -45,13 +47,13 @@ export default function AdminScreen() {
     (activeWorkspace.owner_id === session?.user.id ||
       currentMember?.role === "owner");
 
-  console.log("DEBUG ADMIN:", {
-    userId: session?.user.id,
-    email: session?.user.email,
-    activeWorkspace,
-    currentMember,
-    isOwner,
-  });
+  const departmentLimit = workspaceId
+    ? (subscription?.department_limit ??
+      PLAN_LIMITS[effectivePlan].maxDepartments)
+    : 0;
+  const canCreateDepartment =
+    isOwner &&
+    canAddDepartment(effectivePlan, departments.length, departmentLimit);
 
   const load = useCallback(async () => {
     if (!workspaceId) return null;
@@ -116,6 +118,17 @@ export default function AdminScreen() {
   const addDepartment = async () => {
     const name = departmentName.trim();
     if (!workspaceId || !name || !isOwner) return;
+
+    if (!canCreateDepartment) {
+      Alert.alert(
+        "Limite de setores atingido",
+        effectivePlan === "free"
+          ? "O plano Free não permite setores. Faça upgrade para o Pro ou Business."
+          : `Seu plano permite até ${departmentLimit} setores neste workspace.`,
+      );
+      return;
+    }
+
     setSavingDepartment(true);
     const { data, error } = await supabase
       .from("workspace_departments")
@@ -163,7 +176,8 @@ export default function AdminScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.title}>Painel administrativo</Text>
           <Text style={styles.subtitle}>
-            Gerencie membros e permissões de {activeWorkspace.name}.
+            Gerencie membros e permissões de {activeWorkspace.name} (
+            {PLAN_LIMITS[effectivePlan].label}).
           </Text>
 
           <View style={styles.card}>
@@ -222,9 +236,14 @@ export default function AdminScreen() {
 
           {isOwner && (
             <View style={[styles.card, { marginTop: 16 }]}>
-              <View style={styles.cardHeader}>
-                <Building2 size={18} color="#bfdbfe" />
-                <Text style={styles.cardTitle}>Setores</Text>
+              <View style={styles.cardHeaderBetween}>
+                <View style={styles.cardHeader}>
+                  <Building2 size={18} color="#bfdbfe" />
+                  <Text style={styles.cardTitle}>Setores</Text>
+                </View>
+                <Text style={styles.limitBadge}>
+                  {departments.length} / {departmentLimit ?? "∞"}
+                </Text>
               </View>
               <Text style={styles.count}>
                 Setores usados na abertura de chamados ({departments.length})
@@ -239,10 +258,16 @@ export default function AdminScreen() {
                 />
                 <Pressable
                   onPress={() => void addDepartment()}
-                  disabled={savingDepartment || !departmentName.trim()}
+                  disabled={
+                    savingDepartment ||
+                    !departmentName.trim() ||
+                    !canCreateDepartment
+                  }
                   style={[
                     styles.addDeptButton,
-                    (!departmentName.trim() || savingDepartment) &&
+                    (!departmentName.trim() ||
+                      savingDepartment ||
+                      !canCreateDepartment) &&
                       styles.disabled,
                   ]}
                   accessibilityLabel="Adicionar setor"
@@ -288,6 +313,22 @@ const styles = {
     padding: 16,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cardHeaderBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  limitBadge: {
+    color: "#fff",
+    backgroundColor: "#ffffff18",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: "800",
+    overflow: "hidden",
+  },
   cardTitle: { color: "#fff", fontSize: 18, fontWeight: "800" },
   count: { color: "#ffffff99", fontSize: 12, marginTop: 2, marginBottom: 14 },
   input: {
