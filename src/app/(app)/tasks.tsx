@@ -66,6 +66,40 @@ type Task = {
 
 type Attachment = { type: "image" | "document"; name: string; url: string };
 
+const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1 hora por sessão, renovado sob demanda
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+
+function getSignedUrlExpiration() {
+  return Date.now() + SIGNED_URL_TTL_SECONDS * 1000;
+}
+
+function toStorageUri(bucket: string, path: string): string {
+  return `storage://${bucket}/${path.replace(/^\/+/, "")}`;
+}
+
+function getStorageRef(
+  reference: string,
+): { bucket: string; path: string } | null {
+  const parsed = parseStorageReference(reference);
+  if (parsed) return parsed;
+
+  if (reference.startsWith("http://") || reference.startsWith("https://")) {
+    const imagePath = getStoragePathFromSignedUrl(
+      reference,
+      "task-attachments",
+    );
+    if (imagePath) return { bucket: "task-attachments", path: imagePath };
+
+    const documentPath = getStoragePathFromSignedUrl(
+      reference,
+      "task-documents",
+    );
+    if (documentPath) return { bucket: "task-documents", path: documentPath };
+  }
+
+  return null;
+}
+
 // Lê os anexos nos dois formatos: markdown (mobile) e JSON do editor (web).
 function getAttachments(title: string): Attachment[] {
   const found = new Map<string, Attachment>();
@@ -81,8 +115,28 @@ function getAttachments(title: string): Attachment[] {
   };
 
   const readNode = (node: any) => {
-    if (node?.type === "img" && typeof node.url === "string") {
-      found.set(node.url, { type: "image", name: "Anexo", url: node.url });
+    if (node?.type === "img") {
+      if (typeof node.storagePath === "string" && node.storagePath) {
+        const bucket =
+          typeof node.bucket === "string" && node.bucket
+            ? node.bucket
+            : "task-attachments";
+        const uri = toStorageUri(bucket, node.storagePath);
+        found.set(uri, {
+          type: "image",
+          name:
+            typeof node.alt === "string" && node.alt
+              ? node.alt
+              : "Imagem da tarefa",
+          url: uri,
+        });
+      } else if (typeof node.url === "string") {
+        found.set(node.url, {
+          type: "image",
+          name: typeof node.alt === "string" && node.alt ? node.alt : "Anexo",
+          url: node.url,
+        });
+      }
     }
     if (typeof node?.text === "string") readMarkdown(node.text);
     if (Array.isArray(node?.children)) node.children.forEach(readNode);
@@ -182,66 +236,77 @@ export default function TasksScreen() {
 
   useEffect(() => {
     const references = new Set<string>();
-    for (const value of [...tasks.map((task) => task.title), text]) {
+    for (const value of [...tasks.map((task) => task.title), text, editText]) {
       for (const attachment of getAttachments(value)) {
         references.add(attachment.url);
       }
     }
 
+    const now = Date.now();
+    const groupedMissing = new Map<string, Map<string, string[]>>();
+    const fromCache: Record<string, string> = {};
+
+    for (const reference of references) {
+      if (resolvedUrls[reference]) continue;
+      const ref = getStorageRef(reference);
+      if (!ref) continue;
+
+      const cacheKey = `${ref.bucket}/${ref.path}`;
+      const cached = signedUrlCache.get(cacheKey);
+      if (cached && cached.expiresAt > now + 30_000) {
+        fromCache[reference] = cached.url;
+        continue;
+      }
+
+      const bucketMap =
+        groupedMissing.get(ref.bucket) ?? new Map<string, string[]>();
+      const refList = bucketMap.get(ref.path) ?? [];
+      refList.push(reference);
+      bucketMap.set(ref.path, refList);
+      groupedMissing.set(ref.bucket, bucketMap);
+    }
+
+    if (Object.keys(fromCache).length > 0) {
+      queueMicrotask(() => {
+        setResolvedUrls((current) => ({ ...current, ...fromCache }));
+      });
+    }
+
+    if (groupedMissing.size === 0) return;
+
+    let active = true;
     void Promise.all(
-      [...references].map(async (reference) => {
-        if (resolvedUrls[reference]) return;
-        const parsed = parseStorageReference(reference);
-        if (parsed) {
-          const { data } = await supabase.storage
-            .from(parsed.bucket)
-            .createSignedUrl(parsed.path, 60 * 60 * 24);
-          if (data?.signedUrl)
-            setResolvedUrls((current) => ({
-              ...current,
-              [reference]: data.signedUrl,
-            }));
-          return;
-        }
+      Array.from(groupedMissing.entries()).map(async ([bucket, pathMap]) => {
+        const paths = Array.from(pathMap.keys());
+        const { data, error } = await supabase.storage
+          .from(bucket)
+          .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
 
-        if (
-          reference.startsWith("http://") ||
-          reference.startsWith("https://")
-        ) {
-          const imagePath = getStoragePathFromSignedUrl(
-            reference,
-            "task-attachments",
-          );
-          if (imagePath) {
-            const { data } = await supabase.storage
-              .from("task-attachments")
-              .createSignedUrl(imagePath, 60 * 60 * 24);
-            if (data?.signedUrl)
-              setResolvedUrls((current) => ({
-                ...current,
-                [reference]: data.signedUrl,
-              }));
+        if (error || !data || !active) return;
+
+        const updates: Record<string, string> = {};
+        for (const item of data) {
+          if (!item.path || !item.signedUrl) continue;
+          const cacheKey = `${bucket}/${item.path}`;
+          signedUrlCache.set(cacheKey, {
+            url: item.signedUrl,
+            expiresAt: now + SIGNED_URL_TTL_SECONDS * 1000,
+          });
+          for (const reference of pathMap.get(item.path) ?? []) {
+            updates[reference] = item.signedUrl;
           }
-          return;
         }
 
-        const documentPath = getStoragePathFromSignedUrl(
-          reference,
-          "task-documents",
-        );
-        if (documentPath) {
-          const { data } = await supabase.storage
-            .from("task-documents")
-            .createSignedUrl(documentPath, 60 * 60 * 24);
-          if (data?.signedUrl)
-            setResolvedUrls((current) => ({
-              ...current,
-              [reference]: data.signedUrl,
-            }));
+        if (Object.keys(updates).length > 0 && active) {
+          setResolvedUrls((current) => ({ ...current, ...updates }));
         }
       }),
     );
-  }, [tasks, text, resolvedUrls]);
+
+    return () => {
+      active = false;
+    };
+  }, [tasks, text, editText, resolvedUrls]);
 
   const add = async () => {
     if (!text.trim() || !session) return;
@@ -379,15 +444,23 @@ export default function TasksScreen() {
       });
     if (uploadError)
       return Alert.alert("Erro ao anexar imagem", uploadError.message);
-    const { data, error: urlError } = await supabase.storage
+
+    const storageUri = toStorageUri("task-attachments", path);
+    const { data: signedData } = await supabase.storage
       .from("task-attachments")
-      .createSignedUrl(path, 60 * 60 * 24);
-    if (!data?.signedUrl)
-      return Alert.alert(
-        "Erro ao gerar o link da imagem",
-        urlError?.message ?? "URL temporária indisponível.",
-      );
-    const markdown = `![Anexo](${data.signedUrl})`;
+      .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    if (signedData?.signedUrl) {
+      signedUrlCache.set(`task-attachments/${path}`, {
+        url: signedData.signedUrl,
+        expiresAt: getSignedUrlExpiration(),
+      });
+      setResolvedUrls((current) => ({
+        ...current,
+        [storageUri]: signedData.signedUrl,
+      }));
+    }
+
+    const markdown = `![Anexo](${storageUri})`;
     if (taskId) {
       const task = tasks.find((item) => item.id === taskId);
       if (!task) return;
@@ -460,11 +533,23 @@ export default function TasksScreen() {
         "Não foi possível anexar o documento",
         uploadError.message,
       );
-    const { data } = await supabase.storage
+
+    const storageUri = toStorageUri("task-documents", path);
+    const { data: signedData } = await supabase.storage
       .from("task-documents")
-      .createSignedUrl(path, 60 * 60 * 24);
-    if (!data?.signedUrl) return;
-    const markdown = `[${asset.name}](${data.signedUrl})`;
+      .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    if (signedData?.signedUrl) {
+      signedUrlCache.set(`task-documents/${path}`, {
+        url: signedData.signedUrl,
+        expiresAt: getSignedUrlExpiration(),
+      });
+      setResolvedUrls((current) => ({
+        ...current,
+        [storageUri]: signedData.signedUrl,
+      }));
+    }
+
+    const markdown = `[${asset.name}](${storageUri})`;
     if (taskId) {
       const task = tasks.find((item) => item.id === taskId);
       if (!task) return;
@@ -512,27 +597,24 @@ export default function TasksScreen() {
     return title;
   };
 
-  const resolveAttachmentUrl = (url: string) => resolvedUrls[url] ?? url;
+  const resolveAttachmentUrl = (url: string) => resolvedUrls[url] ?? "";
 
-  const renewAttachmentUrl = async (url: string) => {
-    const parsed = parseStorageReference(url);
-    if (parsed) {
-      const { data } = await supabase.storage
-        .from(parsed.bucket)
-        .createSignedUrl(parsed.path, 60 * 60 * 24);
-      if (data?.signedUrl) {
-        setResolvedUrls((current) => ({ ...current, [url]: data.signedUrl }));
-        return data.signedUrl;
-      }
-      return null;
-    }
-    const imagePath = getStoragePathFromSignedUrl(url, "task-attachments");
-    if (!imagePath) return null;
+  const renewAttachmentUrl = async (reference: string) => {
+    const ref = getStorageRef(reference);
+    if (!ref) return reference.startsWith("http") ? reference : null;
+
     const { data } = await supabase.storage
-      .from("task-attachments")
-      .createSignedUrl(imagePath, 60 * 60 * 24);
+      .from(ref.bucket)
+      .createSignedUrl(ref.path, SIGNED_URL_TTL_SECONDS);
     if (data?.signedUrl) {
-      setResolvedUrls((current) => ({ ...current, [url]: data.signedUrl }));
+      signedUrlCache.set(`${ref.bucket}/${ref.path}`, {
+        url: data.signedUrl,
+        expiresAt: getSignedUrlExpiration(),
+      });
+      setResolvedUrls((current) => ({
+        ...current,
+        [reference]: data.signedUrl,
+      }));
       return data.signedUrl;
     }
     return null;
@@ -545,6 +627,19 @@ export default function TasksScreen() {
       resolvedUrls[reference] ??
       reference;
     setPreviewImage({ url: resolvedUrl, name });
+  };
+
+  const openDocument = async (reference: string) => {
+    const url =
+      resolvedUrls[reference] ?? (await renewAttachmentUrl(reference));
+    if (url) {
+      await Linking.openURL(url);
+    } else {
+      Alert.alert(
+        "Erro ao abrir documento",
+        "Não foi possível gerar o link do arquivo.",
+      );
+    }
   };
 
   const taskToolbar = (taskId?: string) => (
@@ -744,8 +839,11 @@ export default function TasksScreen() {
                           {formatDue(item.due_at)}
                         </Text>
                       )}
-                      {getAttachments(item.title).map((attachment) =>
-                        attachment.type === "image" ? (
+                      {getAttachments(item.title).map((attachment) => {
+                        const resolvedUri = resolveAttachmentUrl(
+                          attachment.url,
+                        );
+                        return attachment.type === "image" ? (
                           <Pressable
                             key={attachment.url}
                             onPress={() =>
@@ -756,20 +854,26 @@ export default function TasksScreen() {
                             }
                             style={styles.attachment}
                           >
-                            <Image
-                              source={{
-                                uri: resolveAttachmentUrl(attachment.url),
-                              }}
-                              style={styles.attachmentImage}
-                              resizeMethod="resize"
-                              resizeMode="contain"
-                              onError={(event) => {
-                                console.warn(
-                                  "Falha na miniatura:",
-                                  event.nativeEvent.error,
-                                );
-                              }}
-                            />
+                            {resolvedUri ? (
+                              <Image
+                                source={{ uri: resolvedUri }}
+                                style={styles.attachmentImage}
+                                resizeMethod="resize"
+                                resizeMode="contain"
+                                onError={(event) => {
+                                  console.warn(
+                                    "Falha na miniatura:",
+                                    event.nativeEvent.error,
+                                  );
+                                }}
+                              />
+                            ) : (
+                              <View style={styles.attachmentPlaceholder}>
+                                <Text style={styles.attachmentPlaceholderText}>
+                                  Carregando...
+                                </Text>
+                              </View>
+                            )}
                             <View style={styles.zoomBadge}>
                               <ZoomIn size={16} color="#fff" />
                             </View>
@@ -777,11 +881,7 @@ export default function TasksScreen() {
                         ) : (
                           <Pressable
                             key={attachment.url}
-                            onPress={() =>
-                              void Linking.openURL(
-                                resolveAttachmentUrl(attachment.url),
-                              )
-                            }
+                            onPress={() => void openDocument(attachment.url)}
                             style={styles.documentAttachment}
                           >
                             <FileText size={18} color="#bfdbfe" />
@@ -790,8 +890,8 @@ export default function TasksScreen() {
                             </Text>
                             <Text style={styles.documentOpen}>Abrir</Text>
                           </Pressable>
-                        ),
-                      )}
+                        );
+                      })}
                     </View>
                   )}
                   <View style={styles.taskActions}>
@@ -1077,6 +1177,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#0f172a",
   },
   attachmentImage: { width: "100%", height: "100%", resizeMode: "cover" },
+  attachmentPlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0f172a",
+  },
+  attachmentPlaceholderText: {
+    color: "#bfdbfe",
+    fontSize: 12,
+  },
   zoomBadge: {
     position: "absolute",
     right: 8,
