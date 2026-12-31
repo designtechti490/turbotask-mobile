@@ -19,7 +19,6 @@ import {
   ChevronDown,
   CircleHelp,
   ChevronUp,
-  Circle,
   CirclePlus,
   List,
   Menu,
@@ -270,8 +269,7 @@ export default function AppLayout() {
                 <Menu size={20} color="#fff" />
               </Pressable>
               <View style={drawerStyles.brandRowLabel}>
-                <CheckCircle2 size={22} color="#fff" />
-                <Text style={drawerStyles.brand}>TurboTask</Text>
+                <Text style={drawerStyles.brand}>✅ TurboTask</Text>
               </View>
             </View>
 
@@ -284,7 +282,7 @@ export default function AppLayout() {
                   {activeWorkspace ? (
                     <Building2 size={18} color="#fff" />
                   ) : (
-                    <Circle size={18} color="#fff" />
+                    <UserRound size={18} color="#fff" />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -317,7 +315,7 @@ export default function AppLayout() {
                       !workspaceId && drawerStyles.workspaceOptionActive,
                     ]}
                   >
-                    <Circle size={15} color="#bfdbfe" />
+                    <UserRound size={15} color="#bfdbfe" />
                     <Text style={drawerStyles.workspaceOptionText}>
                       Pessoal
                     </Text>
